@@ -1,0 +1,57 @@
+
+name: Build unsigned iOS IPA (alternate runner)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skydive-ios-ipa-alternate
+  cancel-in-progress: false
+
+jobs:
+  ios-build:
+    name: Build unsigned iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Prepare build tools
+        run: |
+          brew install xcodegen ripgrep
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+            sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build unsigned IPA
+        run: bash Scripts/build-macos.sh
+
+      - name: Upload unsigned IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skydive-unsigned-ipa
+          path: .build/cell-use-demo-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Preserve OCR fixture on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-ocr-fixture
+          path: '**/ocr-fixture-*.png'
+          include-hidden-files: true
+          if-no-files-found: ignore
