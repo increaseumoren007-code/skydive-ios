@@ -19,7 +19,7 @@ workflows:
           test "$(uname -m)" = "arm64"
           sw_vers
           xcodebuild -version
-          xcodebuild -version | grep -E '^Xcode 27(\\.|$)' >/dev/null
+          xcodebuild -version | grep -E '^Xcode 27(\.|$)' >/dev/null
       - name: Prepare toolchain and build unsigned IPA
         script: |
           set -euo pipefail
