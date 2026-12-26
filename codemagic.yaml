@@ -1,0 +1,45 @@
+workflows:
+  skydive_unsigned_ipa:
+    name: Skydive — unsigned iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: 27.2
+      vars:
+        RUSTUP_TOOLCHAIN: "1.95.0"
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry
+        - $HOME/.cargo/git
+    scripts:
+      - name: Verify Apple Silicon and Xcode 27
+        script: |
+          set -euo pipefail
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          sw_vers
+          xcodebuild -version
+          xcodebuild -version | grep -E '^Xcode 27(\\.|$)' >/dev/null
+      - name: Prepare toolchain and build unsigned IPA
+        script: |
+          set -euo pipefail
+          brew install xcodegen ripgrep
+
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+            sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path
+          fi
+
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v python3
+          command -v git
+          command -v xcodegen
+          command -v rg
+          command -v rustup
+
+          mkdir -p .build
+          bash Scripts/build-macos.sh 2>&1 | tee .build/codemagic-build.log
+    artifacts:
+      - .build/cell-use-demo-unsigned.ipa
+      - .build/DerivedData/Build/Products/Debug-iphoneos/CellUseDemo.app
+      - .build/codemagic-build.log
