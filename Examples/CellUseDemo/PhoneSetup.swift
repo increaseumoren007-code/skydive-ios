@@ -211,7 +211,6 @@ struct PhoneSetup: View {
 
     private func disconnect() {
         work?.cancel()
-        model.localConnection.disconnect()
         stage = .welcome
         work = Task { await model.stop() }
     }
@@ -222,7 +221,6 @@ struct PhoneSetup: View {
         retryPair = false
         work = Task {
             if model.hasSession || model.agentRun != nil || model.initialized { await model.stop() }
-            guard !Task.isCancelled else { return }
             guard !Task.isCancelled else { return }
             await model.prepare()
             guard !Task.isCancelled else { return }
