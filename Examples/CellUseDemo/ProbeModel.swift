@@ -30,6 +30,7 @@ final class ProbeModel {
     private(set) var pairingCode: String?
     private(set) var challenge = ProbeModel.newChallenge()
     private(set) var pairing = false
+    private(set) var pairingStartedAt: Date?
     private(set) var connecting = false
     private(set) var closing = false
     private(set) var testing = false
@@ -392,6 +393,7 @@ final class ProbeModel {
         guard canStart, let client else { return }
         startDiscovery()
         newRun()
+        pairingStartedAt = Date()
         pairedNow = false
         justPairedDevice = nil
         advertising = false

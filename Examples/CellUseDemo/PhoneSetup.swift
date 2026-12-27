@@ -66,11 +66,20 @@ struct PhoneSetup: View {
             lines.append("Failure code: unavailable (no typed DeviceHubError was captured)")
         }
 
-        let events = model.transportEvents.suffix(8)
+        let events = model.transportEvents.filter { event in
+            guard let startedAt = model.pairingStartedAt,
+                  event.timestamp >= startedAt else { return false }
+            switch event.stage {
+            case .advertisingPairing,.pairing,.pairingComplete,.savingPairing,.waitingForPairingCode:
+                return true
+            default:
+                return false
+            }
+        }.suffix(8)
         if events.isEmpty {
-            lines.append("Pairing events: no structured milestones were returned")
+            lines.append("Attempt milestones: no structured pairing events were returned")
         } else {
-            lines.append("Pairing events:")
+            lines.append("Attempt milestones:")
             for event in events {
                 let failure = event.failureCode.map { " · failure=\($0.rawValue)" } ?? ""
                 lines.append("#\(event.sequence) \(event.stage.rawValue) · \(event.kind.rawValue)\(failure)")
