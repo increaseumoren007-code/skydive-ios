@@ -62,6 +62,11 @@ patch('Vendor/idevice/idevice/src/remote_pairing/responder.rs', [
     pub fn new(inner: R, host_info: PairableHostInfo) -> Self {'''),
 ('let pin = format!("{:06}", rand::rng().random_range(0..1_000_000));','let pin = self.pending_code.take().unwrap_or_else(Self::new_code);'),
 ('deliver_pin_before_m2(pin, pin_callback,','deliver_pin_before_m2(pin.to_string(), pin_callback,')])
+# iOS treats this app as a computer during device-initiated pairing. This
+# iPad does not have a real Mac hardware UDID to advertise; the host UDID is
+# optional and should remain empty rather than masquerading as a generated UUID.
+patch('Rust/DeviceHubFFI/src/protocol.rs',[
+('        udid: operation.controller.udid.clone(),', '        udid: String::new(),')])
 patch('Rust/DeviceHubFFI/src/protocol.rs',[
 ('    let deadline = tokio::time::sleep(Duration::from_secs(120));\n    tokio::pin!(deadline);\n',''),
 ("                _ = &mut deadline => break 'probe Ok(()),\n",""),
