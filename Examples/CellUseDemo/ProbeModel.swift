@@ -1,4 +1,3 @@
-import CellUseTunnel
 import DeviceHubClient
 import DeviceHubCore
 import DeviceHubDiagnostics
@@ -16,8 +15,6 @@ import Vision
 
 @MainActor @Observable
 final class ProbeModel {
-    @ObservationIgnored let localConnection = CellUseTunnelController(
-        providerBundleIdentifier: (Bundle.main.bundleIdentifier ?? "com.example.skydive") + ".tunnel")
     private(set) var advertising = false
     private(set) var pairedNow = false
     private(set) var justPairedDevice: DeviceSummary?
@@ -229,10 +226,10 @@ final class ProbeModel {
         (!extendedRun || (continuedWork.running && ProcessInfo.processInfo.systemUptime - runStartedAt <= 25))
     }
 
-    var routeMode: ConnectionRoute.Mode = .localVPN
+    var routeMode: ConnectionRoute.Mode = .vpnAdvertisedPort
     var vpnPeer = "10.7.0.1"
-    private(set) var routeSnapshot = RouteDiagnostics.Snapshot(mode: .localVPN)
-    private(set) var routeMessage = "Enable LocalDevVPN, then keep Wi-Fi on for discovery."
+    private(set) var routeSnapshot = RouteDiagnostics.Snapshot(mode: .vpnAdvertisedPort)
+    private(set) var routeMessage = "Keep Clash Mi connected with the Loopback profile."
     private(set) var applyingRoute = false
 
     struct TransportEvent: Encodable {
@@ -312,8 +309,8 @@ final class ProbeModel {
 
     func prepare() async {
         guard !initialized else { return }
-        routeMode = .localVPN
-        vpnPeer = TunnelConfiguration.standard.deviceAddress
+        routeMode = .vpnAdvertisedPort
+        vpnPeer = "10.7.0.1"
         await configureClient()
     }
 
@@ -339,7 +336,7 @@ final class ProbeModel {
                 diagnostics: diagnostics.recorder, pairingPersistence: persistence)
             devices = try await client!.pairedDevices()
             initialized = true
-            message = "Keep LocalDevVPN enabled. Your saved pairing will be verified through the selected route."
+            message = "Keep Clash Mi connected with the Loopback profile. Your saved pairing will be verified through the selected route."
             await refreshRouteDiagnostics()
             startDiscovery()
         } catch {
@@ -350,7 +347,7 @@ final class ProbeModel {
     func applyRoute() async {
         guard !pairing, !connecting, !closing, !hasSession, !applyingRoute else { return }
         guard (try? ConnectionRoute(mode: routeMode, peer: vpnPeer)) != nil else {
-            routeMessage = "Enter the private IPv4 Device IP from LocalDevVPN, optionally ending in /32."
+            routeMessage = "Enter the private IPv4 loopback address supplied by your external tunnel, optionally ending in /32."
             return
         }
         applyingRoute = true
