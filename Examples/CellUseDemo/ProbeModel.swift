@@ -378,9 +378,9 @@ final class ProbeModel {
             switch snapshot.path {
             case .direct: routeMessage = "Direct Wi-Fi route selected for comparison."
             case .tunnel: routeMessage = "VPN route detected. Waiting for pair verification…"
-            case .localAddress: routeMessage = "That is an interface address. Use LocalDevVPN’s Device IP, not Tunnel IP."
-            case .otherInterface: routeMessage = "Traffic is not using the VPN. Enable LocalDevVPN and check Device IP."
-            case .unavailable: routeMessage = "Waiting for discovery. Keep Wi-Fi and LocalDevVPN enabled."
+            case .localAddress: routeMessage = "That is an interface address. Use the Loopback device address 10.7.0.1."
+            case .otherInterface: routeMessage = "Traffic is not using the VPN. Keep Clash Mi connected and check its Loopback profile."
+            case .unavailable: routeMessage = "Waiting for discovery. Keep Wi-Fi and Clash Mi enabled."
             }
         }
     }
