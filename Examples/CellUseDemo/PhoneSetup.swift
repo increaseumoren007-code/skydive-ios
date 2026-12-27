@@ -52,6 +52,33 @@ struct PhoneSetup: View {
         case .failed: return issue
         }
     }
+    private var pairingDiagnosticSummary: String {
+        var lines = ["Skydive pairing diagnostics"]
+        if let error = model.lastFailure {
+            lines.append("Failure code: \(String(describing: error))")
+            lines.append("Classification: \(String(describing: error.classification))")
+            lines.append("Retryability: \(String(describing: error.retryability))")
+            if !error.remedy.actionTitle.isEmpty {
+                lines.append("Suggested action: \(error.remedy.actionTitle)")
+            }
+            lines.append("Reason: \(error.userFacing.title) — \(error.userFacing.message)")
+        } else {
+            lines.append("Failure code: unavailable (no typed DeviceHubError was captured)")
+        }
+
+        let events = model.transportEvents.suffix(8)
+        if events.isEmpty {
+            lines.append("Pairing events: no structured milestones were returned")
+        } else {
+            lines.append("Pairing events:")
+            for event in events {
+                let failure = event.failureCode.map { " · failure=\($0.rawValue)" } ?? ""
+                lines.append("#\(event.sequence) \(event.stage.rawValue) · \(event.kind.rawValue)\(failure)")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     private var symbol: String {
         switch stage {
         case .welcome, .starting: "lock.shield.fill"
@@ -176,6 +203,21 @@ struct PhoneSetup: View {
                 item("checkmark.circle.fill","Screen connected","Skydive can see this iPhone locally.")
                 item("hand.tap.fill","Touch controls ready","Return to Skydive during a live session to stop it.")
             }.card()
+        case .failed:
+            VStack(alignment:.leading,spacing:12) {
+                Text("Diagnostic details").font(.headline)
+                Text(pairingDiagnosticSummary)
+                    .font(.system(.caption,design:.monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                Button {
+                    UIPasteboard.general.string = pairingDiagnosticSummary
+                } label: {
+                    Label("Copy diagnostic details",systemImage:"doc.on.doc")
+                }.buttonStyle(.bordered)
+                Text("This contains typed failure categories and safe lifecycle events only; it excludes pairing codes, credentials, network addresses and screen contents.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.card()
         default: EmptyView()
         }
     }
@@ -280,17 +322,28 @@ struct PhoneSetup: View {
     }
 
     private func explain(_ fallback:String,settings:Bool = false,pair:Bool = false) {
-        switch model.lastFailure {
-        case .localNetworkDenied: fail("Turn on Local Network for Skydive, then come back and try again.",settings:true)
-        case .developerModeDisabled: fail("Open Settings → Privacy & Security → Developer Mode. Turn it on and follow the restart instructions.")
-        case .deviceLocked: fail("Unlock this iPhone and try again.")
-        case .deviceBusy: fail("End any other phone control session, then try again.")
+        guard let error = model.lastFailure else {
+            fail(fallback,settings:settings,pair:pair)
+            return
+        }
+        let code = String(describing:error)
+        switch error {
+        case .localNetworkDenied:
+            fail("\(code): Turn on Local Network for Skydive, then come back and try again.",settings:true)
+        case .developerModeDisabled:
+            fail("\(code): Open Settings → Privacy & Security → Developer Mode. Turn it on and follow the restart instructions.")
+        case .deviceLocked:
+            fail("\(code): Unlock the iPad and try again.")
+        case .deviceBusy:
+            fail("\(code): End any other device-control session, then try again.")
         case .developerImageUnavailable,.developerImageIncompatible:
-            fail("Reconnect your iPhone to Xcode on your Mac once to prepare it for control, then try again.")
+            fail("\(code): Reconnect the iPad to a Mac with compatible Xcode to prepare it for control, then try again.")
         case .needsPairing,.pairingTimedOut,.pairingRejected,.incorrectPairingCode,.corruptPairingRecord,.peerAuthenticationFailed:
-            fail("Start pairing again. Select Skydive in Developer Mode and enter the latest code.",pair:true)
-        case .decoderFailed,.mediaStalled: fail("Hold this iPhone upright, unlock it and try again.")
-        default: fail(fallback,settings:settings,pair:pair)
+            fail("\(code): \(error.userFacing.title). \(error.userFacing.message)",pair:true)
+        case .decoderFailed,.mediaStalled:
+            fail("\(code): Hold the iPad upright, unlock it and try again.")
+        default:
+            fail("\(code): \(error.userFacing.title). \(error.userFacing.message)",settings:settings,pair:pair)
         }
     }
 }

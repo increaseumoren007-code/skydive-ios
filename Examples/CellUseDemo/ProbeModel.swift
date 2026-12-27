@@ -441,7 +441,12 @@ final class ProbeModel {
                     }
                 }
             } catch {
-                if !Task.isCancelled, evidence.generation == generation { fail(error) }
+                if !Task.isCancelled, evidence.generation == generation {
+                    fail(error)
+                    // Pairing diagnostics are recorded asynchronously by Device Hub.
+                    // Refresh the safe event snapshot as soon as the failure reaches the app.
+                    await refreshDiagnostics()
+                }
             }
         }
     }
