@@ -5,6 +5,7 @@ import DeviceHubLive
 import DeviceHubMedia
 import DeviceHubPersistence
 import DeviceHubTransport
+import AVFoundation
 import Foundation
 import Observation
 import PhoneProbeCore
@@ -16,6 +17,7 @@ import Vision
 
 @MainActor @Observable
 final class ProbeModel {
+    @ObservationIgnored private let pairingBackgroundAudio = PairingBackgroundAudio()
     @ObservationIgnored let localConnection = CellUseTunnelController(
         providerBundleIdentifier: (Bundle.main.bundleIdentifier ?? "com.example.skydive") + ".tunnel")
     private(set) var advertising = false
@@ -31,6 +33,8 @@ final class ProbeModel {
     private(set) var challenge = ProbeModel.newChallenge()
     private(set) var pairing = false
     private(set) var pairingStartedAt: Date?
+    private(set) var pairingBackgroundAudioStatus = "notStarted"
+    private(set) var pairingBackgroundAudioWasActive = false
     private(set) var connecting = false
     private(set) var closing = false
     private(set) var testing = false
@@ -391,6 +395,16 @@ final class ProbeModel {
 
     func startPairing() {
         guard canStart, let client else { return }
+        pairingBackgroundAudioWasActive = false
+        do {
+            try pairingBackgroundAudio.start()
+            pairingBackgroundAudioWasActive = true
+            pairingBackgroundAudioStatus = "active"
+        } catch {
+            pairingBackgroundAudioStatus = "failed"
+            message = "Skydive could not activate its background audio keep-alive. Pairing was not started. Close any active audio session and try again."
+            return
+        }
         startDiscovery()
         newRun()
         pairingStartedAt = Date()
@@ -404,6 +418,10 @@ final class ProbeModel {
         pairingTask = Task { [weak self] in
             guard let self else { return }
             defer {
+                self.pairingBackgroundAudio.stop()
+                if self.pairingBackgroundAudioWasActive {
+                    self.pairingBackgroundAudioStatus = "stopped"
+                }
                 if self.evidence.generation == generation {
                     self.pairing = false
                     self.pairingCode = nil
@@ -724,7 +742,10 @@ final class ProbeModel {
         if isBackground, hasSession || pairing || connecting {
             if let started = backgroundStartedAt { agentRun?.beginBackground(at: started) }
             evidence.stage(.background, generation: evidence.generation)
-            if !streamingAudio && (!extendedRun || !continuedWork.running) { beginBackgroundLease() }
+            let pairingAudioOwnsBackground = pairing && pairingBackgroundAudio.isActive
+            if !pairingAudioOwnsBackground && !streamingAudio && (!extendedRun || !continuedWork.running) {
+                beginBackgroundLease()
+            }
         } else if !isBackground {
             if returnedFromBackground { agentRun?.cancel("returnedToForeground") }
             if returnedFromBackground { stopSequence("returnedToForegroundBeforeCompletion") }
@@ -746,6 +767,8 @@ final class ProbeModel {
         await availability.stop()
         let generation = evidence.generation
         pairingTask?.cancel()
+        pairingBackgroundAudio.stop()
+        if pairingBackgroundAudioWasActive { pairingBackgroundAudioStatus = "stopped" }
         connectTask?.cancel()
         probeTask?.cancel()
         eventsTask?.cancel()

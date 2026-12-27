@@ -54,6 +54,8 @@ struct PhoneSetup: View {
     }
     private var pairingDiagnosticSummary: String {
         var lines = ["Skydive pairing diagnostics"]
+        lines.append("Pairing background audio status: \(model.pairingBackgroundAudioStatus)")
+        lines.append("Pairing background audio active during attempt: \(model.pairingBackgroundAudioWasActive)")
         if let error = model.lastFailure {
             lines.append("Failure code: \(String(describing: error))")
             lines.append("Classification: \(String(describing: error.classification))")
